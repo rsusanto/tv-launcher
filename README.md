@@ -85,6 +85,8 @@ adb install -r TvLauncher.apk
   and Android only installs an update over a build signed with the same key.
 - **Versions:** they come from git. versionCode is the manifest's versionCode (200) + the commit count, and versionName is `<base>.<commit count - 1>` (the first commit is 1.1.0), with `-dev`
   added when there are uncommitted changes. Commits that only touch `data/` don't count.
+- **Tests:** `tests/` holds plain-Java tests of the app's logic (version compare, the daily slide pick, weather codes).
+  `build.sh` runs them on every build, locally and in CI; a failure stops the build.
 - **Releases:** CI (`.github/workflows/build.yml`) builds every push to `main` (except data-only ones) and
   publishes a Release. It needs the `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` secrets.
 

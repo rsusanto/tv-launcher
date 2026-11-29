@@ -10,5 +10,6 @@
   - Review the code for anything new that runs often: timers, per-frame or per-key work, refreshes that could repeat (e.g. on every onResume, or a retry when offline), full-screen layers, bitmap sizes.
   - Then install the build on a TV that's free and run `tools/perf.sh <tv ip>` (about 90 s; it presses keys on the TV). It measures idle CPU (about 0%), memory (TOTAL PSS, about 35–60 MB so far) and frame times while moving focus on home and in the drawer (target about 13 ms, jank under 1%), and compares them with that TV's last run (saved in build/perf/). Anything marked "worse" needs explaining before the change is done.
   - Report the numbers. As of 1.1.0 on the AQUA, focus animations already miss the frame target (p90 about 50 ms), so judge a change by its delta from the last run.
+- Logic with no Android in it (parsing, picking, comparing) gets a check in tests/com/rsusanto/tvlauncher/LogicTest.java; build.sh runs it on every build.
 - Never commit or regenerate tvlauncher.keystore. Don't bump versions by hand (build.sh derives them from git).
 - Commit messages: always ONE line, Conventional Commits style (`type(scope): summary`), no body.

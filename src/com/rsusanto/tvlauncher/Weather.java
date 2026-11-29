@@ -233,7 +233,7 @@ final class Weather {
         return R.drawable.wx_partly;
     }
 
-    private static String iconKey(int code) {
+    static String iconKey(int code) {
         if (code <= 1) return "clear";
         if (code == 2) return "partly";
         if (code == 3) return "cloudy";
@@ -243,7 +243,7 @@ final class Weather {
         return code >= 51 ? "rain" : "partly";
     }
 
-    private static String describe(int code) {
+    static String describe(int code) {
         if (code == 0) return "Clear";
         if (code == 1) return "Mainly clear";
         if (code == 2) return "Partly cloudy";

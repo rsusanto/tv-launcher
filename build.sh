@@ -51,6 +51,12 @@ aapt2 link -o "$OUT/unsigned.apk" -I "$SDK_JAR" --manifest AndroidManifest.xml -
 javac -Xlint:deprecation -Xlint:-options -source 8 -target 8 -encoding UTF-8 \
   -bootclasspath "$SDK_JAR" -d "$OUT/classes" \
   $(find src "$OUT/gen" -name '*.java')
+# Unit tests (tests/): the plain logic, run on this machine's JVM against android.jar's stubs. A failure stops the build.
+mkdir -p "$OUT/test-classes"
+javac -Xlint:-options -source 8 -target 8 -encoding UTF-8 -cp "$OUT/classes:$SDK_JAR" -d "$OUT/test-classes" \
+  $(find tests -name '*.java')
+java -cp "$OUT/test-classes:$OUT/classes:$SDK_JAR" com.rsusanto.tvlauncher.LogicTest
+
 dalvik-exchange --dex --output="$OUT/classes.dex" "$OUT/classes"
 (cd "$OUT" && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
