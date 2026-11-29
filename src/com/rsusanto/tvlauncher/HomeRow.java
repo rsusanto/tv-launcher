@@ -89,10 +89,10 @@ final class HomeRow {
         t.setContentDescription(e != null ? e.label : a.getString(R.string.home_empty_slot));
         t.setElevation(e != null ? Ui.fpx(12) : 0);
         if (e == null) t.setOutlineProvider(null); // see-through: a shadow would show inside it
-        t.setAlpha(0.85f);
+        t.fade(0.85f);
         t.setOnFocusChangeListener((v, has) -> {
             t.ring(has ? Ui.ACCENT : 0, RING);
-            t.setAlpha(has ? 1f : 0.85f);
+            t.fade(has ? 1f : 0.85f);
             Ui.lift(t, has, FOCUS_SCALE, Ui.fpx(FOCUS_LIFT), e != null ? Ui.fpx(12) : 0);
             if (has) {
                 lastFocus = index;

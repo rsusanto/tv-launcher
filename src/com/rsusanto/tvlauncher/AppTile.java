@@ -99,6 +99,16 @@ final class AppTile extends FrameLayout {
         return t;
     }
 
+    /**
+     * Fades the tile. Its parts overlap (card, banner, ring), so a fade needs them flattened first: without a
+     * layer, Android does that offscreen on every frame, for every faded tile. A hardware layer flattens it once
+     * and keeps it until the tile changes. A tile at full opacity needs neither.
+     */
+    void fade(float alpha) {
+        setAlpha(alpha);
+        setLayerType(alpha < 1f ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
+    }
+
     void ring(int color, float width) {
         ringShape.ring(color, Ui.fpx(width) + 1);
     }

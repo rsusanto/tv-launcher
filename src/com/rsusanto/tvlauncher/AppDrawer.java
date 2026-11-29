@@ -230,7 +230,7 @@ final class AppDrawer {
         boolean pinned = pins.contains(c.app.key());
         c.tile.ring(pinned ? Ui.ACCENT : focused ? Color.WHITE : 0, 4);
         c.tile.setPinBadge(pinned);
-        c.tile.setAlpha(pinned || focused ? 1f : 0.8f);
+        c.tile.fade(pinned || focused ? 1f : 0.8f);
         c.tile.setContentDescription(a.getString(pinned ? R.string.drawer_tile_pinned : R.string.drawer_tile_unpinned, c.app.label));
     }
 

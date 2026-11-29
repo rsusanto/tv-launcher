@@ -145,6 +145,9 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         drawer = new AppDrawer(this, this);
         root.addView(drawer.view(), new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // The theme's background only shows while the app starts; after that the wallpaper covers the whole
+        // window, so drawing it under every frame is a wasted full-screen fill.
+        getWindow().setBackgroundDrawable(null);
         header.setOverlayHost(root);
 
         header.showWeather(weather);
