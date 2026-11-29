@@ -64,9 +64,18 @@ final class Weather {
     double[] coordinates() {
         if (isManual()) {
             if (!prefs.contains(K_LAT) || !prefs.contains(K_LON)) return null;
-            return new double[]{prefs.getFloat(K_LAT, 0), prefs.getFloat(K_LON, 0)};
+            return new double[]{coord(K_LAT), coord(K_LON)};
         }
         return location.has() ? new double[]{location.lat(), location.lon()} : null;
+    }
+
+    /** A picked city's coordinate, kept as text like the TV's own location (a float before 1.1.x). */
+    private double coord(String key) {
+        try {
+            return Double.parseDouble(prefs.getString(key, "0"));
+        } catch (ClassCastException ex) {
+            return prefs.getFloat(key, 0);
+        }
     }
 
     boolean hasReading() { return prefs.contains(K_COND); }
@@ -200,8 +209,8 @@ final class Weather {
             prefs.edit()
                     .putBoolean(K_MANUAL, true)
                     .putString(K_CITY, r.getString("name"))
-                    .putFloat(K_LAT, (float) r.getDouble("latitude"))
-                    .putFloat(K_LON, (float) r.getDouble("longitude"))
+                    .putString(K_LAT, Double.toString(r.getDouble("latitude")))
+                    .putString(K_LON, Double.toString(r.getDouble("longitude")))
                     .putString(K_CITY_TZ, r.optString("timezone", ""))
                     .remove(K_AT)
                     .commit();

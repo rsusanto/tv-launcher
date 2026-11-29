@@ -107,7 +107,7 @@ final class Updater {
         }
     }
 
-    /** True if {@code latest} (e.g. 1.0.21) is above {@code current} (e.g. 1.0.18 or 1.0.18-dev). */
+    /** True if {@code latest} (e.g. 1.1.12) is above {@code current} (e.g. 1.1.9 or 1.1.9-dev). */
     static boolean newer(String latest, String current) {
         List<Integer> l = numbers(latest), c = numbers(current);
         for (int i = 0; i < Math.max(l.size(), c.size()); i++) {
@@ -199,8 +199,7 @@ final class Updater {
             @Override public void onReceive(Context c, Intent i) { status(i); }
         };
         IntentFilter f = new IntentFilter(ACTION_STATUS);
-        if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
-        else a.registerReceiver(receiver, f);
+        Ui.registerPrivate(a, receiver, f);
     }
 
     /** The installer's answer: ask the user to confirm, or say why it failed. Success restarts the app. */

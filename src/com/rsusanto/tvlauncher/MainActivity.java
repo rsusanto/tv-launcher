@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
@@ -116,7 +117,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Ui.init(this);
 
-        location = new DeviceLocation(this, prefs, bg, new DeviceLocation.Listener() {
+        location = new DeviceLocation(this, prefs, bg, ui, new DeviceLocation.Listener() {
             @Override public void onLocationChanged() {
                 if (destroyed || weather.isManual()) return;
                 weather.refresh();
@@ -165,11 +166,18 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addAction(Intent.ACTION_PACKAGE_REPLACED);
         f.addDataScheme("package");
-        registerReceiver(packageReceiver, f);
-        registerReceiver(networkReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        Ui.registerPrivate(this, packageReceiver, f);
+        Ui.registerPrivate(this, networkReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
 
         loadApps();
         if (!location.hasPermission()) location.requestPermission(this);
+    }
+
+    /** The TV switched output resolution (e.g. 720p to 1080p): rebuild home at the new scale. */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (Ui.scaleChanged(this)) recreate();
     }
 
     @Override

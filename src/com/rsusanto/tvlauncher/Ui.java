@@ -3,9 +3,11 @@ package com.rsusanto.tvlauncher;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -18,6 +20,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
@@ -66,10 +69,19 @@ final class Ui {
 
     /** Call once per activity, before building views. Fits 1920 × 1080 into the real screen. */
     static void init(Activity a) {
+        scale = measure(a);
+    }
+
+    /** True when the screen is now a different size than at {@link #init} (the TV switched resolution). */
+    static boolean scaleChanged(Activity a) {
+        return Math.abs(measure(a) - scale) > 0.001f;
+    }
+
+    private static float measure(Activity a) {
         DisplayMetrics dm = new DisplayMetrics();
         a.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
         int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
-        scale = Math.min(w / 1920f, h / 1080f);
+        return Math.min(w / 1920f, h / 1080f);
     }
 
     static int px(float design) {
@@ -221,6 +233,15 @@ final class Ui {
             toast(c, "Not available on this TV");
             return false;
         }
+    }
+
+    /**
+     * Registers a receiver for the system's or this app's own broadcasts, never other apps': Android 13+
+     * wants that said (system broadcasts still arrive).
+     */
+    static void registerPrivate(Context c, BroadcastReceiver r, IntentFilter f) {
+        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
+        else c.registerReceiver(r, f);
     }
 
     // ---------------------------------------------------------------- colour

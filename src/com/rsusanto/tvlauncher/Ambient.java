@@ -226,6 +226,8 @@ final class Ambient {
                 try {
                     File f = cacheFile(url);
                     if (!f.exists()) download(url, f);
+                    //noinspection ResultOfMethodCallIgnored
+                    else f.setLastModified(System.currentTimeMillis()); // shown again: keep it over older ones
                     b = decode(f, maxW, maxH);
                 } catch (Exception ignored) {}
                 final Bitmap result = b;
@@ -248,16 +250,20 @@ final class Ambient {
     private void download(String url, File to) throws IOException {
         File tmp = new File(to.getPath() + ".part");
         FileOutputStream out = new FileOutputStream(tmp);
+        boolean ok = false;
         try {
             Net.fetch(url, out);
+            ok = true;
         } finally {
             out.close();
+            //noinspection ResultOfMethodCallIgnored
+            if (!ok) tmp.delete(); // a half download must not count toward the cache's images
         }
         if (!tmp.renameTo(to)) throw new IOException("rename failed");
         trimCache(to.getParentFile());
     }
 
-    /** Keeps the newest few images; slides change daily, so older ones won't come back. */
+    /** Keeps the most recently shown few images; slides change daily, so older ones won't come back. */
     private static void trimCache(File dir) {
         File[] files = dir.listFiles();
         if (files == null || files.length <= MAX_CACHED_IMAGES) return;

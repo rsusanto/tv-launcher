@@ -39,14 +39,16 @@ final class DeviceLocation {
     private final Context c;
     private final SharedPreferences prefs;
     private final ExecutorService bg;
-    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Handler ui;
     private final Listener listener;
     private LocationListener pending;
+    private Runnable timeout; // gives up on a fix that doesn't come
 
-    DeviceLocation(Context c, SharedPreferences prefs, ExecutorService bg, Listener listener) {
+    DeviceLocation(Context c, SharedPreferences prefs, ExecutorService bg, Handler ui, Listener listener) {
         this.c = c;
         this.prefs = prefs;
         this.bg = bg;
+        this.ui = ui;
         this.listener = listener;
     }
 
@@ -101,13 +103,14 @@ final class DeviceLocation {
                 @Override public void onProviderDisabled(String p) {}
             };
             lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, pending, Looper.getMainLooper());
-            ui.postDelayed(new Runnable() {
+            timeout = new Runnable() {
                 @Override public void run() {
                     if (pending == null) return; // already answered
                     done();
                     if (fallback != null) save(fallback);
                 }
-            }, FIX_TIMEOUT_MS);
+            };
+            ui.postDelayed(timeout, FIX_TIMEOUT_MS);
         } catch (SecurityException | IllegalArgumentException ex) {
             pending = null; // permission withdrawn, or no network provider on this TV
         }
@@ -122,7 +125,7 @@ final class DeviceLocation {
     }
 
     void stop() {
-        ui.removeCallbacksAndMessages(null);
+        if (timeout != null) ui.removeCallbacks(timeout);
         done();
     }
 
