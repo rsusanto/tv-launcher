@@ -1,6 +1,6 @@
 # TV Launcher notes for Claude
-- Built WITHOUT Gradle/Android Studio (`./build.sh`: aapt, javac, dx, zipalign, apksigner), aapt2 (Debian's) against the Android 34 android.jar (~/Android/platforms/android-34; android-35 is too new for that aapt2), minSdk 21, targetSdk 34 (Play Protect blocks old targets). A launcher needs QUERY_ALL_PACKAGES to see apps at targetSdk 30+.
-- Java 8 source level, and NO lambdas or method references (old dx can't handle them). Use anonymous classes. No AndroidX or other libraries. The UI is built in code (no layout XML).
+- Built WITHOUT Gradle/Android Studio (`./build.sh`: Google's build-tools 35.0.0 for aapt2, d8, zipalign and apksigner, against the android-35 android.jar; javac in between), minSdk 21, targetSdk 35 (Play Protect blocks old targets). A launcher needs QUERY_ALL_PACKAGES to see apps at targetSdk 30+. CI uses the runner's preinstalled SDK; locally it lives in ~/Android.
+- Java 8 source level; lambdas and method references are fine (d8 desugars them for API 21). No AndroidX or other libraries. The UI is built in code (no layout XML).
 - The layout is designed on a 1920 × 1080 grid. Sizes in code are px on that grid: always go through `Ui.px()` / `Ui.fpx()`, never dp.
 - Everything must work with a D-pad: every control is a real focusable view, and its focused look is its selected state.
 - A child added to a vertical LinearLayout without LayoutParams gets MATCH_PARENT width; pass `new LinearLayout.LayoutParams(-2, -2)` for text that should hug its content.

@@ -63,23 +63,22 @@ YouTube Kids, VLC.
 ## Developing
 
 There's no Gradle and no Android Studio project. `build.sh` calls the SDK tools directly, so a build takes a few
-seconds. The app is plain Java 8 with no libraries, and the whole UI is built in code.
+seconds. The app is plain Java 8 (lambdas included) with no libraries, and the whole UI is built in code.
 
 ### Build
 
-On Ubuntu or Debian (WSL works too):
+It needs a JDK (17 or newer), `zip`, and two pieces of Google's Android SDK: build-tools 35.0.0 and the android-35
+platform. With Android's command-line tools (`sdkmanager`, from
+[developer.android.com/studio](https://developer.android.com/studio#command-line-tools-only)):
 
 ```bash
-sudo apt install openjdk-17-jdk aapt apksigner dalvik-exchange zipalign
-# android.jar for API 34; Ubuntu doesn't package it, and android-35 is too new for Debian's aapt2
-curl -LO https://dl.google.com/android/repository/platform-34-ext7_r03.zip   # sha1 1f2e9478d6a7601425ceaa553311dc43191f103d
-mkdir -p ~/Android/platforms && unzip platform-34-ext7_r03.zip -d ~/Android/platforms
+sdkmanager --sdk_root=$HOME/Android "build-tools;35.0.0" "platforms;android-35"   # asks you to accept the SDK license
 ./build.sh
 adb install -r TvLauncher.apk
 ```
 
-- **Where build.sh finds android.jar:** it looks in `$ANDROID_JAR`, then `$ANDROID_HOME/platforms/android-34`,
-  then `~/Android/platforms/android-34`.
+- **Where build.sh finds the SDK:** in `$ANDROID_HOME`, then `~/Android`. `BUILD_TOOLS` (a build-tools directory) and
+  `ANDROID_JAR` override either. GitHub's Ubuntu runners already have both, so CI installs nothing.
 - **Signing:** the APK is signed with `tvlauncher.keystore` (alias `tvlauncher`, password from
   `KEYSTORE_PASSWORD`, default `android`). The keystore isn't in the repo. Without it the script makes a new one,
   and Android only installs an update over a build signed with the same key.
@@ -92,7 +91,6 @@ adb install -r TvLauncher.apk
 
 ### Rules worth knowing
 
-- **No lambdas or method references.** The old `dx` can't handle them; use anonymous classes.
 - **Sizes:** the layout is designed on a 1920 × 1080 grid. Always size things with `Ui.px()` / `Ui.fpx()`, never dp.
 - **D-pad only:** every control must be a real focusable view, and its focused look is its "selected" state.
 - **Keep it light:** no continuous animation on the home screen. A slow wallpaper drift once kept a whole CPU
