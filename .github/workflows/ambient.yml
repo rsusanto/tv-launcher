@@ -1,0 +1,46 @@
+name: Wallpaper data
+
+# Refreshes data/space.json, data/places.json and data/films.json once a day (tools/ambient/build.mjs).
+# The TVs read them straight from this repo; build.yml ignores data/, so no APK is built, and build.sh
+# doesn't count these commits, so versions don't move. Films need the TMDB_API_KEY secret; without it
+# that set is skipped and the others still refresh.
+on:
+  schedule:
+    - cron: '30 9 * * *'   # daily, after Bing's new photo (about 08:00 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to commit data/
+
+concurrency:
+  group: wallpaper-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the data
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: node tools/ambient/build.mjs data
+
+      - name: Commit if it changed
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(data): refresh wallpaper data"
+          git pull --rebase origin main
+          git push origin HEAD:main
