@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Measures the launcher on a TV, the checks CLAUDE.md asks for after every change:
 #   idle CPU, memory, and frame times while the D-pad moves focus around home and the app drawer.
-# Each run is saved under build/perf/ and compared with the previous run on the same TV, so a change that
+# Each run is saved under .perf/ and compared with the previous run on the same TV, so a change that
 # costs CPU, memory or frame time shows up as a delta.
 #
 #   tools/perf.sh                     # the only connected TV (or $ANDROID_SERIAL)
@@ -120,7 +120,7 @@ done
 echo "(targets: p90 <= $MAX_P90_MS ms and slow frames <= $MAX_SLOW_PCT%)"
 
 # ---------------------------------------------------------------- save and compare with the last run
-OUT=build/perf
+OUT=.perf # outside build/, which build.sh wipes
 TAG=$(echo "$MODEL-${DEV%%:*}" | tr -c 'A-Za-z0-9.\n-' '_')
 PREV=$(ls -1t "$OUT/$TAG"-*.env 2>/dev/null | head -1 || true)
 NOW=$(mktemp)

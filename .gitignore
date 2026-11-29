@@ -6,3 +6,6 @@ build/
 # signing key: keep it private and backed up, never commit it
 *.keystore
 *.jks
+
+# perf.sh history, per TV
+.perf/
