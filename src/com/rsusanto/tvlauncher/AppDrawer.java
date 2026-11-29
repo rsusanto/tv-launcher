@@ -63,7 +63,7 @@ final class AppDrawer {
         header.setClipToPadding(false);
         root.addView(header, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        ImageButton back = Ui.roundButton(a, R.drawable.ic_back, "Back to home");
+        ImageButton back = Ui.roundButton(a, R.drawable.ic_back, a.getString(R.string.drawer_back));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { AppDrawer.this.host.close(); }
         });
@@ -74,10 +74,10 @@ final class AppDrawer {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
         tlp.leftMargin = Ui.px(28);
         header.addView(titles, tlp);
-        TextView title = Ui.text(a, "All apps", 48, Ui.BOLD, Color.WHITE);
+        TextView title = Ui.text(a, a.getString(R.string.drawer_title), 48, Ui.BOLD, Color.WHITE);
         Ui.letterSpacing(title, -1, 48);
         titles.addView(title);
-        TextView sub = Ui.text(a, "OK opens an app · hold OK to pin or unpin it", 22, Ui.MEDIUM, Ui.TEXT_SUB);
+        TextView sub = Ui.text(a, a.getString(R.string.drawer_hint), 22, Ui.MEDIUM, Ui.TEXT_SUB);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
         slp.topMargin = Ui.px(8);
         titles.addView(sub, slp);
@@ -113,7 +113,7 @@ final class AppDrawer {
         blp.bottomMargin = Ui.px(56);
         root.addView(bottom, blp);
 
-        TextView caption = Ui.text(a, "PINNED TO HOME", 18, Ui.BOLD, Ui.TEXT_CAPTION);
+        TextView caption = Ui.text(a, a.getString(R.string.drawer_pinned_caption), 18, Ui.BOLD, Ui.TEXT_CAPTION);
         Ui.letterSpacing(caption, 2, 18);
         bottom.addView(caption, new LinearLayout.LayoutParams(-2, -2));
 
@@ -122,7 +122,7 @@ final class AppDrawer {
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
         rlp.topMargin = Ui.px(16);
         bottom.addView(row, rlp);
-        for (int i = 0; i < MainActivity.MAX_PINS; i++) {
+        for (int i = 0; i < HomeRow.SIZE; i++) {
             AppTile s = new AppTile(a, 120, 68, 14, 0);
             s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.totalWidth(), s.totalHeight());
@@ -231,7 +231,7 @@ final class AppDrawer {
         c.tile.ring(pinned ? Ui.ACCENT : focused ? Color.WHITE : 0, 4);
         c.tile.setPinBadge(pinned);
         c.tile.setAlpha(pinned || focused ? 1f : 0.8f);
-        c.tile.setContentDescription(c.app.label + (pinned ? ", pinned" : ", not pinned"));
+        c.tile.setContentDescription(a.getString(pinned ? R.string.drawer_tile_pinned : R.string.drawer_tile_unpinned, c.app.label));
     }
 
     private void toggle(AppEntry e) {
@@ -240,8 +240,8 @@ final class AppDrawer {
         if (pins.contains(key)) {
             pins.remove(key);
             message.setText("");
-        } else if (pins.size() >= MainActivity.MAX_PINS) {
-            message.setText("Home row is full — unpin an app first");
+        } else if (pins.size() >= HomeRow.SIZE) {
+            message.setText(R.string.drawer_full);
             return;
         } else {
             pins.add(key);
@@ -254,7 +254,7 @@ final class AppDrawer {
     private void refresh() {
         List<String> pins = host.pins();
         for (Cell c : cells) look(c, c.tile.hasFocus(), pins);
-        count.setText(pins.size() + " of " + MainActivity.MAX_PINS + " pinned");
+        count.setText(a.getString(R.string.drawer_count, pins.size(), HomeRow.SIZE));
         for (int i = 0; i < slots.size(); i++) {
             AppEntry e = null;
             if (i < pins.size()) {

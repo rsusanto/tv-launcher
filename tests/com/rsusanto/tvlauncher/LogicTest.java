@@ -99,12 +99,13 @@ public final class LogicTest {
     // ---------------------------------------------------------------- Weather codes (WMO, Open-Meteo)
 
     private static void weatherCodes() {
-        is("0 clear", "Clear", Weather.describe(0));
-        is("3 overcast", "Overcast", Weather.describe(3));
-        is("61 light rain", "Light rain", Weather.describe(61));
-        is("63 rain", "Rain", Weather.describe(63));
-        is("95 storm", "Thunderstorms", Weather.describe(95));
-        is("unknown code: no text", "", Weather.describe(4));
+        is("0 clear", R.string.wx_clear, Weather.describe(0));
+        is("3 overcast", R.string.wx_overcast, Weather.describe(3));
+        is("61 light rain", R.string.wx_light_rain, Weather.describe(61));
+        is("63 rain", R.string.wx_rain, Weather.describe(63));
+        is("81 showers", R.string.wx_showers, Weather.describe(81));
+        is("95 storm", R.string.wx_thunderstorms, Weather.describe(95));
+        is("unknown code: no text", 0, Weather.describe(4));
         is("icon 0", "clear", Weather.iconKey(0));
         is("icon 45 fog", "fog", Weather.iconKey(45));
         is("icon 73 snow", "snow", Weather.iconKey(73));

@@ -16,6 +16,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.Locale;
+
 /** Home header: weather and city on the left; clock, date, network and settings on the right. */
 final class Header {
     interface Actions {
@@ -136,8 +138,8 @@ final class Header {
     void showWeather(Weather wx) {
         if (!wx.hasPlace()) { // no location and no city picked: OK here opens the city choice
             temp.setText("--°");
-            condition.setText("Choose a city");
-            city.setText("Press OK");
+            condition.setText(R.string.wx_choose_city);
+            city.setText(R.string.wx_press_ok);
             sunTimes.setVisibility(View.GONE);
             weatherIcon.setImageResource(R.drawable.wx_partly);
             weatherIcon.setContentDescription(condition.getText());
@@ -190,7 +192,9 @@ final class Header {
         TextView clock = Ui.clock(a, "HH:mm", "h:mm", 56, Ui.BOLD, Color.WHITE);
         Ui.letterSpacing(clock, -1, 56);
         time.addView(clock, new LinearLayout.LayoutParams(-2, -2));
-        TextView date = Ui.clock(a, "EEEE, d MMMM", "EEEE, d MMMM", 22, Ui.MEDIUM, Ui.TEXT_DIM);
+        // "Sunday, 29 November" in the TV's language and its usual order (e.g. "Sunday, November 29" in the US).
+        String datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM");
+        TextView date = Ui.clock(a, datePattern, datePattern, 22, Ui.MEDIUM, Ui.TEXT_DIM);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
         dlp.topMargin = Ui.px(6);
         time.addView(date, dlp);
@@ -201,13 +205,13 @@ final class Header {
         vlp.leftMargin = vlp.rightMargin = Ui.px(40);
         r.addView(divider, vlp);
 
-        network = Ui.roundButton(a, R.drawable.ic_wifi, "Wi‑Fi");
+        network = Ui.roundButton(a, R.drawable.ic_wifi, a.getString(R.string.net_wifi));
         network.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { actions.openNetworkSettings(); }
         });
         r.addView(network);
 
-        settings = Ui.roundButton(a, R.drawable.ic_settings, "Settings");
+        settings = Ui.roundButton(a, R.drawable.ic_settings, a.getString(R.string.settings));
         ((LinearLayout.LayoutParams) settings.getLayoutParams()).leftMargin += Ui.px(16);
         settings.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean has) { Ui.roundButtonLook(v, has || isMenuOpen()); }
@@ -222,13 +226,13 @@ final class Header {
     void showNetwork(int type) {
         if (type == NET_ETHERNET) {
             network.setImageResource(R.drawable.ic_ethernet);
-            network.setContentDescription("Ethernet: connected");
+            network.setContentDescription(a.getString(R.string.net_ethernet_on));
         } else if (type == NET_WIFI) {
             network.setImageResource(R.drawable.ic_wifi);
-            network.setContentDescription("Wi‑Fi: connected");
+            network.setContentDescription(a.getString(R.string.net_wifi_on));
         } else {
             network.setImageResource(R.drawable.ic_wifi_off);
-            network.setContentDescription("Not connected");
+            network.setContentDescription(a.getString(R.string.net_off));
         }
     }
 
@@ -269,16 +273,16 @@ final class Header {
         list.setBackground(new Ui.Shape(Ui.MENU_BG, Ui.fpx(24), 0));
         list.setElevation(Ui.fpx(32));
 
-        View first = menuItem(list, R.drawable.ic_grid, "All apps", new Runnable() {
+        View first = menuItem(list, R.drawable.ic_grid, R.string.menu_all_apps, new Runnable() {
             @Override public void run() { actions.openAllApps(); }
         });
-        menuItem(list, R.drawable.ic_photo, "Change wallpaper", new Runnable() {
+        menuItem(list, R.drawable.ic_photo, R.string.menu_wallpaper, new Runnable() {
             @Override public void run() { actions.changeWallpaper(); }
         });
-        menuItem(list, R.drawable.ic_tv, "Android TV settings", new Runnable() {
+        menuItem(list, R.drawable.ic_tv, R.string.menu_tv_settings, new Runnable() {
             @Override public void run() { actions.openTvSettings(); }
         });
-        menuItem(list, R.drawable.ic_update, "Check for updates", new Runnable() {
+        menuItem(list, R.drawable.ic_update, R.string.menu_updates, new Runnable() {
             @Override public void run() { actions.checkForUpdates(); }
         });
 
@@ -302,7 +306,7 @@ final class Header {
         first.requestFocus();
     }
 
-    private View menuItem(LinearLayout list, int icon, String label, final Runnable action) {
+    private View menuItem(LinearLayout list, int icon, int label, final Runnable action) {
         LinearLayout item = new LinearLayout(a);
         item.setOrientation(LinearLayout.HORIZONTAL);
         item.setGravity(Gravity.CENTER_VERTICAL);
@@ -315,7 +319,7 @@ final class Header {
             }
         });
         item.addView(Ui.icon(a, icon, 28, Color.WHITE));
-        TextView t = Ui.text(a, label, 24, Ui.SEMIBOLD, Color.WHITE);
+        TextView t = Ui.text(a, a.getString(label), 24, Ui.SEMIBOLD, Color.WHITE);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.leftMargin = Ui.px(20);
         item.addView(t, tlp);

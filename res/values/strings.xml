@@ -1,4 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TV Launcher</string>
+
+    <!-- A menu item that is the current choice -->
+    <string name="checked">%1$s  ✓</string>
+    <string name="not_available">Not available on this TV</string>
+    <string name="cant_open">Can\'t open %1$s</string>
+
+    <!-- Home row -->
+    <string name="home_empty_slot">Empty slot: add an app</string>
+    <string name="home_add_app">Add an app</string>
+    <string name="pin_move_left">Move left</string>
+    <string name="pin_move_right">Move right</string>
+    <string name="pin_unpin">Unpin</string>
+    <string name="pin_app_info">App info</string>
+
+    <!-- Header -->
+    <string name="wx_choose_city">Choose a city</string>
+    <string name="wx_press_ok">Press OK</string>
+    <string name="net_wifi">Wi‑Fi</string>
+    <string name="net_wifi_on">Wi‑Fi: connected</string>
+    <string name="net_ethernet_on">Ethernet: connected</string>
+    <string name="net_off">Not connected</string>
+    <string name="settings">Settings</string>
+    <string name="menu_all_apps">All apps</string>
+    <string name="menu_wallpaper">Change wallpaper</string>
+    <string name="menu_tv_settings">Android TV settings</string>
+    <string name="menu_updates">Check for updates</string>
+
+    <!-- All apps -->
+    <string name="drawer_back">Back to home</string>
+    <string name="drawer_title">All apps</string>
+    <string name="drawer_hint">OK opens an app · hold OK to pin or unpin it</string>
+    <string name="drawer_pinned_caption">PINNED TO HOME</string>
+    <string name="drawer_count">%1$d of %2$d pinned</string>
+    <string name="drawer_full">Home row is full — unpin an app first</string>
+    <string name="drawer_tile_pinned">%1$s, pinned</string>
+    <string name="drawer_tile_unpinned">%1$s, not pinned</string>
+
+    <!-- Wallpaper -->
+    <string name="wallpaper_title">Wallpaper</string>
+    <string name="wallpaper_default">Default</string>
+    <string name="wallpaper_live_space">Live: the solar system</string>
+    <string name="wallpaper_live_places">Live: places around the world</string>
+    <string name="wallpaper_live_films">Live: films</string>
+    <string name="wallpaper_unavailable_space">The solar system isn\'t available right now</string>
+    <string name="wallpaper_unavailable_places">Places around the world aren\'t available right now</string>
+    <string name="wallpaper_unavailable_films">Films aren\'t available right now</string>
+
+    <!-- Weather location -->
+    <string name="wx_location_title">Weather location</string>
+    <string name="wx_use_device">Use this TV\'s location</string>
+    <string name="wx_allow_location">Allow location access to use it</string>
+    <string name="wx_choose_city_menu">Choose a city…</string>
+    <string name="wx_choose_city_current">Choose a city…  ✓ %1$s</string>
+    <string name="wx_city_hint">City name, e.g. Sydney or Amsterdam</string>
+    <string name="wx_city_not_found">Couldn\'t find “%1$s”</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Weather conditions (WMO codes from Open-Meteo) -->
+    <string name="wx_clear">Clear</string>
+    <string name="wx_mainly_clear">Mainly clear</string>
+    <string name="wx_partly_cloudy">Partly cloudy</string>
+    <string name="wx_overcast">Overcast</string>
+    <string name="wx_fog">Fog</string>
+    <string name="wx_drizzle">Drizzle</string>
+    <string name="wx_light_rain">Light rain</string>
+    <string name="wx_heavy_rain">Heavy rain</string>
+    <string name="wx_rain">Rain</string>
+    <string name="wx_snow">Snow</string>
+    <string name="wx_light_showers">Light showers</string>
+    <string name="wx_heavy_showers">Heavy showers</string>
+    <string name="wx_showers">Showers</string>
+    <string name="wx_snow_showers">Snow showers</string>
+    <string name="wx_thunderstorms">Thunderstorms</string>
+
+    <!-- Updates -->
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Try again later.</string>
+    <string name="update_none">TV Launcher is up to date (%1$s)</string>
+    <string name="update_title">Update TV Launcher?</string>
+    <string name="update_message">Version %1$s is available. This TV has %2$s.</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Not now</string>
+    <string name="update_allow">Allow TV Launcher to install apps, then check for updates again</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="update_download_failed">Couldn\'t download the update. Try again later.</string>
+    <string name="update_failed">The update didn\'t install (%1$s)</string>
 </resources>

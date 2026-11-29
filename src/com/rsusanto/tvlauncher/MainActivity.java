@@ -11,11 +11,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.pm.ResolveInfo;
-import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,11 +25,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -49,9 +44,8 @@ import java.util.concurrent.Executors;
  * A small, dependency-free Android TV home screen: wallpaper, weather and clock, and one row of
  * five pinned apps, all driven by the remote's D-pad.
  */
-public class MainActivity extends Activity implements Header.Actions, AppDrawer.Host {
+public class MainActivity extends Activity implements Header.Actions, AppDrawer.Host, HomeRow.Host {
 
-    static final int MAX_PINS = 5;
     private static final String PREFS = "tvlauncher";
     private static final String KEY_PINS = "pins";
     private static final String KEY_FIRST_RUN_DONE = "first_run_done";
@@ -77,9 +71,6 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
             "org.videolan.vlc",
     };
 
-    // home row tiles, in design px
-    private static final float TILE_W = 220, TILE_H = 132, RADIUS = 24, RING = 5;
-    private static final float FOCUS_SCALE = 1.12f, FOCUS_LIFT = 8;
     /** Package changes often come in bursts (store updates): reload once they settle. */
     private static final long RELOAD_DELAY_MS = 500;
 
@@ -97,16 +88,13 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
     private Wallpaper wallpaper;
     private View home;
     private Header header;
-    private LinearLayout homeRow;
-    private TextView focusedName; // under the focused home tile
-    private LinearLayout bottom; // the home row and the name under it
+    private HomeRow homeRow;
     private AppDrawer drawer;
     private Weather weather;
     private DeviceLocation location;
     private Ambient ambient;
     private Updater updater;
     private LiveWallpaper live;
-    private int lastFocus;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -127,7 +115,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
                 if (!destroyed) header.showWeather(weather);
             }
         });
-        weather = new Weather(prefs, bg, ui, location, new Weather.Listener() {
+        weather = new Weather(this, prefs, bg, ui, location, new Weather.Listener() {
             @Override public void onWeatherChanged() {
                 if (destroyed) return;
                 header.showWeather(weather);
@@ -158,7 +146,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
 
         header.showWeather(weather);
         header.showNetwork(networkType());
-        refreshHome();
+        homeRow.refresh();
 
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -342,26 +330,10 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         header = new Header(this, this);
         h.addView(header.view(), new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        bottom = new LinearLayout(this);
-        bottom.setOrientation(LinearLayout.VERTICAL);
-        bottom.setGravity(Gravity.CENTER_HORIZONTAL);
-        bottom.setClipChildren(false);
+        homeRow = new HomeRow(this, this);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         blp.bottomMargin = Ui.px(96);
-        h.addView(bottom, blp);
-
-        homeRow = new LinearLayout(this);
-        homeRow.setOrientation(LinearLayout.HORIZONTAL);
-        homeRow.setGravity(Gravity.BOTTOM);
-        homeRow.setClipChildren(false);
-        bottom.addView(homeRow, new LinearLayout.LayoutParams(-2, -2));
-
-        focusedName = Ui.text(this, "", 26, Ui.SEMIBOLD, Color.WHITE);
-        focusedName.setMinHeight(Ui.px(36));
-        focusedName.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = Ui.px(28 - RING);
-        bottom.addView(focusedName, nlp);
+        h.addView(homeRow.view(), blp);
         return h;
     }
 
@@ -372,7 +344,8 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
      */
     private View homeFocusSearch(ViewGroup home, View focused, int direction) {
         ViewGroup top = (ViewGroup) header.view();
-        ViewGroup row = within(focused, homeRow) ? homeRow : within(focused, top) ? top : null;
+        ViewGroup tiles = homeRow.tiles();
+        ViewGroup row = within(focused, tiles) ? tiles : within(focused, top) ? top : null;
         if (row == null) return null;
         if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
             List<View> items = row.getFocusables(View.FOCUS_FORWARD);
@@ -382,98 +355,22 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
             return items.get((i + (direction == View.FOCUS_RIGHT ? 1 : n - 1)) % n);
         }
         if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
-            ViewGroup other = row == homeRow ? top : homeRow;
+            ViewGroup other = row == tiles ? top : tiles;
             // The nearest item in the other row: look the natural way first (up from the apps, down from
             // the header), else the other way (the "wrap" key) and take what that finds.
-            int natural = row == homeRow ? View.FOCUS_UP : View.FOCUS_DOWN;
+            int natural = row == tiles ? View.FOCUS_UP : View.FOCUS_DOWN;
             View next = FocusFinder.getInstance().findNextFocus(home, focused, natural);
             if (next != null && within(next, other)) return next;
-            if (other == homeRow) return homeRow.getChildAt(Math.min(lastFocus, homeRow.getChildCount() - 1));
+            if (other == tiles) return homeRow.lastFocused();
             List<View> items = other.getFocusables(View.FOCUS_FORWARD);
             return items.isEmpty() ? focused : items.get(0);
         }
         return null;
     }
 
-    /** Moves the app name (centred in its column) to sit under tile {@code t}, kept on screen. */
-    private void nameUnder(final View t, final boolean jump) {
-        if (t.isLayoutRequested() || bottom.getWidth() == 0) { // tiles just (re)built: place it once they're laid out
-            t.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-                @Override public void onGlobalLayout() {
-                    t.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                    if (t.hasFocus()) nameUnder(t, true);
-                }
-            });
-            return;
-        }
-        float half = bottom.getWidth() / 2f;
-        float x = homeRow.getLeft() + t.getLeft() + t.getWidth() / 2f - half;
-        float room = half - focusedName.getPaint().measureText(focusedName.getText().toString()) / 2f - Ui.px(48);
-        x = Math.max(-room, Math.min(room, x));
-        focusedName.animate().cancel();
-        if (jump) focusedName.setTranslationX(x);
-        else focusedName.animate().translationX(x).setDuration(Ui.FOCUS_MS).start();
-    }
-
     private static boolean within(View v, ViewGroup g) {
         for (Object p = v; p instanceof View; p = ((View) p).getParent()) if (p == g) return true;
         return false;
-    }
-
-    private void refreshHome() {
-        homeRow.removeAllViews();
-        List<String> pins = pins();
-        for (int i = 0; i < MAX_PINS; i++) {
-            AppEntry e = i < pins.size() ? appsByKey.get(pins.get(i)) : null;
-            homeRow.addView(homeTile(e, i));
-        }
-        homeRow.getChildAt(Math.min(lastFocus, MAX_PINS - 1)).requestFocus();
-    }
-
-    /** One of the five home tiles: grows with an accent ring when focused. {@code e} null: empty slot. */
-    private View homeTile(final AppEntry e, final int index) {
-        final AppTile t = new AppTile(this, TILE_W, TILE_H, RADIUS, RING);
-        if (e != null) t.showApp(e, 44); else t.showEmpty(44);
-        t.setFocusable(true);
-        t.setContentDescription(e != null ? e.label : "Empty slot: add an app");
-        t.setElevation(e != null ? Ui.fpx(12) : 0);
-        if (e == null) t.setOutlineProvider(null); // see-through: a shadow would show inside it
-        t.setAlpha(0.85f);
-        t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                t.ring(has ? Ui.ACCENT : 0, RING);
-                t.setAlpha(has ? 1f : 0.85f);
-                Ui.lift(t, has, FOCUS_SCALE, Ui.fpx(FOCUS_LIFT), e != null ? Ui.fpx(12) : 0);
-                if (has) {
-                    lastFocus = index;
-                    boolean jump = focusedName.getText().length() == 0; // coming from elsewhere: don't slide
-                    focusedName.setText(e != null ? e.label : "Add an app");
-                    nameUnder(t, jump);
-                } else {
-                    // Clear the name once focus has left the row (it may only be moving to the next tile).
-                    ui.post(new Runnable() {
-                        @Override public void run() { if (!homeRow.hasFocus()) focusedName.setText(""); }
-                    });
-                }
-            }
-        });
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (e != null) launch(e); else openAllApps();
-            }
-        });
-        if (e != null) {
-            t.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) {
-                    showPinnedMenu(e);
-                    return true;
-                }
-            });
-        }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.totalWidth(), t.totalHeight());
-        if (index > 0) lp.leftMargin = Ui.px(40 - 2 * RING);
-        t.setLayoutParams(lp);
-        return t;
     }
 
     // ---------------------------------------------------------------- apps
@@ -525,7 +422,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
             List<String> pins = new ArrayList<>();
             for (String pkg : DEFAULT_PINS) {
                 for (AppEntry e : list) {
-                    if (pins.size() < MAX_PINS && e.packageName().equals(pkg)) { pins.add(e.key()); break; }
+                    if (pins.size() < HomeRow.SIZE && e.packageName().equals(pkg)) { pins.add(e.key()); break; }
                 }
             }
             savePins(pins);
@@ -533,7 +430,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         }
 
         drawer.setApps(allApps);
-        if (!drawer.isOpen()) refreshHome();
+        if (!drawer.isOpen()) homeRow.refresh();
     }
 
     /** Pins that are still installed (uninstalled ones are dropped once the app list is known). */
@@ -544,9 +441,13 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         for (String k : s.split("\\|")) {
             if (k.isEmpty() || (!appsByKey.isEmpty() && !appsByKey.containsKey(k))) continue;
             out.add(k);
-            if (out.size() == MAX_PINS) break;
+            if (out.size() == HomeRow.SIZE) break;
         }
         return out;
+    }
+
+    @Override public AppEntry app(String key) {
+        return appsByKey.get(key);
     }
 
     @Override public void savePins(List<String> pins) {
@@ -560,7 +461,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         try {
             startActivity(i);
         } catch (Exception ex) {
-            Ui.toast(this, "Can't open " + e.label);
+            Ui.toast(this, getString(R.string.cant_open, e.label));
         }
     }
 
@@ -577,50 +478,10 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         drawer.hide();
         home.setVisibility(View.VISIBLE);
         live.setInfoVisible(true);
-        refreshHome();
+        homeRow.refresh();
     }
 
     // ---------------------------------------------------------------- menus
-
-    /** Long-press on a home tile. */
-    private void showPinnedMenu(final AppEntry e) {
-        final String key = e.key();
-        new Ui.Menu()
-                .add("Move left", new PinEdit() {
-                    @Override void edit(List<String> pins) {
-                        int idx = pins.indexOf(key);
-                        if (idx > 0) { Collections.swap(pins, idx, idx - 1); lastFocus = idx - 1; }
-                    }
-                })
-                .add("Move right", new PinEdit() {
-                    @Override void edit(List<String> pins) {
-                        int idx = pins.indexOf(key);
-                        if (idx >= 0 && idx < pins.size() - 1) { Collections.swap(pins, idx, idx + 1); lastFocus = idx + 1; }
-                    }
-                })
-                .add("Unpin", new PinEdit() {
-                    @Override void edit(List<String> pins) { pins.remove(key); }
-                })
-                .add("App info", new Runnable() {
-                    @Override public void run() {
-                        Ui.tryStart(MainActivity.this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:" + e.packageName())));
-                    }
-                })
-                .show(this, e.label);
-    }
-
-    /** Applies a change to the current pins, then saves them and redraws home. */
-    private abstract class PinEdit implements Runnable {
-        @Override public final void run() {
-            List<String> pins = pins();
-            edit(pins);
-            savePins(pins);
-            refreshHome();
-        }
-
-        abstract void edit(List<String> pins);
-    }
 
     private boolean isLive() {
         return prefs.getBoolean(KEY_LIVE, false); // "Default" until a live set is picked
@@ -630,42 +491,46 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
     @Override public void changeWallpaper() {
         final boolean slides = isLive();
         Ui.Menu m = new Ui.Menu();
-        m.add("Default" + (!slides ? "  ✓" : ""), new Runnable() {
+        m.add(checked(getString(R.string.wallpaper_default), !slides), new Runnable() {
             @Override public void run() {
                 prefs.edit().putBoolean(KEY_LIVE, false).apply();
                 live.showLandscape();
             }
         });
-        String[][] sets = {
-                {Ambient.SPACE, "Live: the solar system"},
-                {Ambient.PLACES, "Live: places around the world"},
-                {Ambient.FILMS, "Live: films"},
+        // set, its menu label, what to say if it can't be had
+        Object[][] sets = {
+                {Ambient.SPACE, R.string.wallpaper_live_space, R.string.wallpaper_unavailable_space},
+                {Ambient.PLACES, R.string.wallpaper_live_places, R.string.wallpaper_unavailable_places},
+                {Ambient.FILMS, R.string.wallpaper_live_films, R.string.wallpaper_unavailable_films},
         };
-        for (final String[] set : sets) {
-            boolean on = slides && set[0].equals(ambient.set());
-            m.add(set[1] + (on ? "  ✓" : ""), new Runnable() {
-                @Override public void run() { chooseLiveSet(set[0], set[1]); }
-            });
+        for (Object[] set : sets) {
+            final String name = (String) set[0];
+            final int unavailable = (Integer) set[2];
+            boolean on = slides && name.equals(ambient.set());
+            m.add(checked(getString((Integer) set[1]), on), () -> chooseLiveSet(name, unavailable));
         }
-        m.show(this, "Wallpaper");
+        m.show(this, getString(R.string.wallpaper_title));
     }
 
     /** Switches the slideshow to another set once its slides have arrived; the current ones stay till then. */
-    private void chooseLiveSet(final String set, final String name) {
+    private void chooseLiveSet(final String set, final int unavailable) {
         final boolean wasLive = isLive();
         prefs.edit().putBoolean(KEY_LIVE, true).apply(); // the slideshow starts when the set's slides arrive
         ambient.choose(set, new Runnable() {
             @Override public void run() {
                 if (destroyed) return;
-                String what = name.replace("Live: ", "");
-                Ui.toast(MainActivity.this, Character.toUpperCase(what.charAt(0)) + what.substring(1)
-                        + " isn't available right now");
+                Ui.toast(MainActivity.this, getString(unavailable));
                 if (!wasLive) {
                     prefs.edit().putBoolean(KEY_LIVE, false).apply();
                     live.showLandscape();
                 }
             }
         });
+    }
+
+    /** A menu label, marked when it's the current choice. */
+    private String checked(String label, boolean on) {
+        return on ? getString(R.string.checked, label) : label;
     }
 
     @Override public void checkForUpdates() {
@@ -684,21 +549,22 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
     /** OK on the weather: use this TV's location, or pick a city by name. */
     @Override public void editCity() {
         new Ui.Menu()
-                .add("Use this TV's location" + (weather.isManual() ? "" : "  ✓"), new Runnable() {
+                .add(checked(getString(R.string.wx_use_device), !weather.isManual()), new Runnable() {
                     @Override public void run() {
                         if (!location.hasPermission()) {
                             location.requestPermission(MainActivity.this);
-                            Ui.toast(MainActivity.this, "Allow location access to use it");
+                            Ui.toast(MainActivity.this, getString(R.string.wx_allow_location));
                         } else {
                             location.refresh();
                         }
                         weather.useDeviceLocation();
                     }
                 })
-                .add("Choose a city…" + (weather.isManual() ? "  ✓ " + weather.place() : ""), new Runnable() {
+                .add(weather.isManual() ? getString(R.string.wx_choose_city_current, weather.place())
+                        : getString(R.string.wx_choose_city_menu), new Runnable() {
                     @Override public void run() { chooseCity(); }
                 })
-                .show(this, "Weather location");
+                .show(this, getString(R.string.wx_location_title));
     }
 
     private void chooseCity() {
@@ -712,19 +578,19 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         box.setPadding(p, Ui.px(8), p, 0);
         box.addView(input);
         Ui.dialog(this)
-                .setTitle("Weather location")
-                .setMessage("City name, e.g. Sydney or Amsterdam")
+                .setTitle(R.string.wx_location_title)
+                .setMessage(R.string.wx_city_hint)
                 .setView(box)
-                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.save, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         final String q = input.getText().toString().trim();
                         if (q.isEmpty()) return;
                         weather.setCity(q, new Runnable() {
-                            @Override public void run() { Ui.toast(MainActivity.this, "Couldn't find “" + q + "”"); }
+                            @Override public void run() { Ui.toast(MainActivity.this, getString(R.string.wx_city_not_found, q)); }
                         });
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 }

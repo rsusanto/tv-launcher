@@ -230,7 +230,7 @@ final class Ui {
             c.startActivity(i);
             return true;
         } catch (ActivityNotFoundException | SecurityException ex) {
-            toast(c, "Not available on this TV");
+            toast(c, c.getString(R.string.not_available));
             return false;
         }
     }

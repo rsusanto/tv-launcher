@@ -1,5 +1,6 @@
 package com.rsusanto.tvlauncher;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 
@@ -30,10 +31,14 @@ final class Weather {
             K_CITY_TZ = "wx_city_tz";
     private static final String K_TEMP = "wx_temp", K_COND = "wx_cond", K_ICON = "wx_icon", K_DAY = "wx_day";
     private static final String K_AT = "wx_at";
+    // The WMO weather codes; the text is looked up when shown, in the TV's language. K_COND / K_DAY_COND hold the
+    // English text older versions saved, read until the next fetch replaces it.
+    private static final String K_CODE = "wx_code", K_DAY_CODE = "wx_day_code";
     private static final String K_DATE = "wx_day_date", K_LOW = "wx_low", K_HIGH = "wx_high", K_DAY_COND = "wx_day_cond",
             K_DAY_ICON = "wx_day_icon", K_SUNRISE = "wx_sunrise", K_SUNSET = "wx_sunset";
     static final long REFRESH_MS = 30 * 60 * 1000L;
 
+    private final Context ctx;
     private final SharedPreferences prefs;
     private final ExecutorService bg;
     private final Handler ui;
@@ -41,7 +46,8 @@ final class Weather {
     private final Listener listener;
     private boolean fetching;
 
-    Weather(SharedPreferences prefs, ExecutorService bg, Handler ui, DeviceLocation location, Listener listener) {
+    Weather(Context ctx, SharedPreferences prefs, ExecutorService bg, Handler ui, DeviceLocation location, Listener listener) {
+        this.ctx = ctx;
         this.prefs = prefs;
         this.bg = bg;
         this.ui = ui;
@@ -78,9 +84,9 @@ final class Weather {
         }
     }
 
-    boolean hasReading() { return prefs.contains(K_COND); }
+    boolean hasReading() { return prefs.contains(K_CODE) || prefs.contains(K_COND); }
     int temperature() { return Math.round(prefs.getFloat(K_TEMP, 0)); }
-    String condition() { return prefs.getString(K_COND, ""); }
+    String condition() { return text(K_CODE, K_COND); }
     int iconRes() { return iconRes(prefs.getString(K_ICON, "partly"), prefs.getBoolean(K_DAY, true)); }
 
     /** True when there's a forecast for today's date (not one left over from yesterday). */
@@ -88,7 +94,14 @@ final class Weather {
     int low() { return Math.round(prefs.getFloat(K_LOW, 0)); }
     int high() { return Math.round(prefs.getFloat(K_HIGH, 0)); }
     /** The day's worst weather, e.g. "Thunderstorms"; its icon is always the daytime one. */
-    String dayCondition() { return prefs.getString(K_DAY_COND, ""); }
+    String dayCondition() { return text(K_DAY_CODE, K_DAY_COND); }
+
+    /** A saved weather code as words in the TV's language, or the English text an older version saved. */
+    private String text(String codeKey, String oldKey) {
+        if (!prefs.contains(codeKey)) return prefs.getString(oldKey, "");
+        int res = describe(prefs.getInt(codeKey, -1));
+        return res == 0 ? "" : ctx.getString(res);
+    }
     int dayIconRes() { return iconRes(prefs.getString(K_DAY_ICON, "partly"), true); }
     String sunrise() { return prefs.getString(K_SUNRISE, ""); }
     String sunset() { return prefs.getString(K_SUNSET, ""); }
@@ -148,11 +161,11 @@ final class Weather {
                     lat, lon, URLEncoder.encode(zone().getID(), "UTF-8"))));
             JSONObject c = d.getJSONObject("current");
             int code = c.getInt("weather_code");
-            store(c.getDouble("temperature_2m"), describe(code), iconKey(code), c.optInt("is_day", 1) == 1);
+            store(c.getDouble("temperature_2m"), code, iconKey(code), c.optInt("is_day", 1) == 1);
             JSONObject t = d.getJSONObject("daily");
             int dayCode = t.getJSONArray("weather_code").getInt(0); // the day's most severe
             storeToday(t.getJSONArray("time").getString(0), t.getJSONArray("temperature_2m_min").getDouble(0),
-                    t.getJSONArray("temperature_2m_max").getDouble(0), describe(dayCode), iconKey(dayCode),
+                    t.getJSONArray("temperature_2m_max").getDouble(0), dayCode, iconKey(dayCode),
                     t.getJSONArray("sunrise").getString(0).substring(11, 16),
                     t.getJSONArray("sunset").getString(0).substring(11, 16));
         } catch (Exception ignored) {
@@ -160,22 +173,24 @@ final class Weather {
         }
     }
 
-    private void store(double temp, String condition, String icon, boolean day) {
+    private void store(double temp, int code, String icon, boolean day) {
         prefs.edit()
                 .putFloat(K_TEMP, (float) temp)
-                .putString(K_COND, condition)
+                .putInt(K_CODE, code)
+                .remove(K_COND)
                 .putString(K_ICON, icon)
                 .putBoolean(K_DAY, day)
                 .putLong(K_AT, System.currentTimeMillis())
                 .apply();
     }
 
-    private void storeToday(String date, double low, double high, String condition, String icon, String sunrise, String sunset) {
+    private void storeToday(String date, double low, double high, int code, String icon, String sunrise, String sunset) {
         prefs.edit()
                 .putString(K_DATE, date)
                 .putFloat(K_LOW, (float) low)
                 .putFloat(K_HIGH, (float) high)
-                .putString(K_DAY_COND, condition)
+                .putInt(K_DAY_CODE, code)
+                .remove(K_DAY_COND)
                 .putString(K_DAY_ICON, icon)
                 .putString(K_SUNRISE, sunrise)
                 .putString(K_SUNSET, sunset)
@@ -243,22 +258,23 @@ final class Weather {
         return code >= 51 ? "rain" : "partly";
     }
 
-    static String describe(int code) {
-        if (code == 0) return "Clear";
-        if (code == 1) return "Mainly clear";
-        if (code == 2) return "Partly cloudy";
-        if (code == 3) return "Overcast";
-        if (code == 45 || code == 48) return "Fog";
-        if (code >= 51 && code <= 57) return "Drizzle";
-        if (code == 61) return "Light rain";
-        if (code == 65) return "Heavy rain";
-        if (code >= 61 && code <= 67) return "Rain";
-        if (code >= 71 && code <= 77) return "Snow";
-        if (code == 80) return "Light showers";
-        if (code == 82) return "Heavy showers";
-        if (code >= 80 && code <= 82) return "Showers";
-        if (code == 85 || code == 86) return "Snow showers";
-        if (code >= 95) return "Thunderstorms";
-        return "";
+    /** The words for a WMO code, as a string resource; 0 for a code with none. */
+    static int describe(int code) {
+        if (code == 0) return R.string.wx_clear;
+        if (code == 1) return R.string.wx_mainly_clear;
+        if (code == 2) return R.string.wx_partly_cloudy;
+        if (code == 3) return R.string.wx_overcast;
+        if (code == 45 || code == 48) return R.string.wx_fog;
+        if (code >= 51 && code <= 57) return R.string.wx_drizzle;
+        if (code == 61) return R.string.wx_light_rain;
+        if (code == 65) return R.string.wx_heavy_rain;
+        if (code >= 61 && code <= 67) return R.string.wx_rain;
+        if (code >= 71 && code <= 77) return R.string.wx_snow;
+        if (code == 80) return R.string.wx_light_showers;
+        if (code == 82) return R.string.wx_heavy_showers;
+        if (code >= 80 && code <= 82) return R.string.wx_showers;
+        if (code == 85 || code == 86) return R.string.wx_snow_showers;
+        if (code >= 95) return R.string.wx_thunderstorms;
+        return 0;
     }
 }

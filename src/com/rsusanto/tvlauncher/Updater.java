@@ -53,7 +53,7 @@ final class Updater {
     void check() {
         if (busy) return;
         busy = true;
-        Ui.toast(a, "Checking for updates…");
+        Ui.toast(a, a.getString(R.string.update_checking));
         bg.execute(new Runnable() {
             @Override public void run() {
                 String version = null, apk = null;
@@ -83,17 +83,17 @@ final class Updater {
     private void offer(final String latest, final String url) {
         String current = installedVersion();
         if (latest == null || url == null) {
-            Ui.toast(a, "Couldn't check for updates. Try again later.");
+            Ui.toast(a, a.getString(R.string.update_check_failed));
         } else if (!newer(latest, current)) {
-            Ui.toast(a, "TV Launcher is up to date (" + current + ")");
+            Ui.toast(a, a.getString(R.string.update_none, current));
         } else {
             AlertDialog d = Ui.dialog(a)
-                    .setTitle("Update TV Launcher?")
-                    .setMessage("Version " + latest + " is available. This TV has " + current + ".")
-                    .setPositiveButton("Install", new DialogInterface.OnClickListener() {
+                    .setTitle(R.string.update_title)
+                    .setMessage(a.getString(R.string.update_message, latest, current))
+                    .setPositiveButton(R.string.update_install, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface dlg, int which) { install(url); }
                     })
-                    .setNegativeButton("Not now", null)
+                    .setNegativeButton(R.string.update_later, null)
                     .create();
             d.show();
         }
@@ -127,14 +127,14 @@ final class Updater {
     private void install(final String url) {
         // Android 8+: the user has to let this app install apps once (Settings → Install unknown apps).
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            Ui.toast(a, "Allow TV Launcher to install apps, then check for updates again");
+            Ui.toast(a, a.getString(R.string.update_allow));
             Ui.tryStart(a, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + a.getPackageName())));
             return;
         }
         if (busy) return;
         busy = true;
-        Ui.toast(a, "Downloading the update…");
+        Ui.toast(a, a.getString(R.string.update_downloading));
         bg.execute(new Runnable() {
             @Override public void run() {
                 String error = null;
@@ -148,7 +148,7 @@ final class Updater {
                     }
                     commit(f);
                 } catch (Exception ex) {
-                    error = "Couldn't download the update. Try again later.";
+                    error = a.getString(R.string.update_download_failed);
                 }
                 final String message = error;
                 ui.post(new Runnable() {
@@ -209,7 +209,7 @@ final class Updater {
             Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) Ui.tryStart(a, confirm);
         } else if (code != PackageInstaller.STATUS_SUCCESS && code != PackageInstaller.STATUS_FAILURE_ABORTED) {
-            Ui.toast(a, "The update didn't install (" + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) + ")");
+            Ui.toast(a, a.getString(R.string.update_failed, i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
         }
     }
 
