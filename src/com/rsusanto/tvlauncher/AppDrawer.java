@@ -38,6 +38,8 @@ final class AppDrawer {
     private final TextView count, message;
     private final List<AppTile> slots = new ArrayList<>();
     private final List<Cell> cells = new ArrayList<>();
+    private List<AppEntry> apps = new ArrayList<>();
+    private boolean built; // the grid's cells exist; they're made on the first open, not at start-up
 
     private static final class Cell {
         AppEntry app;
@@ -141,15 +143,35 @@ final class AppDrawer {
 
     boolean isOpen() { return root.getVisibility() == View.VISIBLE; }
 
+    /** The app list changed: rebuilt now if the drawer is open, else on its next open. */
     void setApps(List<AppEntry> apps) {
+        this.apps = new ArrayList<>(apps);
+        release();
+        if (isOpen()) {
+            build();
+            refresh();
+        }
+    }
+
+    /** Lets go of the grid (a cell per app, with its banner) while the drawer is closed; the next open rebuilds it. */
+    void release() {
+        if (isOpen() || !built) return;
+        grid.removeAllViews();
+        cells.clear();
+        for (AppTile s : slots) s.showEmpty(24); // the pinned row holds banners too
+        built = false;
+    }
+
+    private void build() {
         grid.removeAllViews();
         cells.clear();
         for (AppEntry e : apps) grid.addView(cell(e));
-        if (isOpen()) refresh();
+        built = true;
     }
 
     void open() {
         message.setText("");
+        if (!built) build();
         refresh();
         root.setVisibility(View.VISIBLE);
         scroll.scrollTo(0, 0);
@@ -236,7 +258,7 @@ final class AppDrawer {
         for (int i = 0; i < slots.size(); i++) {
             AppEntry e = null;
             if (i < pins.size()) {
-                for (Cell c : cells) if (c.app.key().equals(pins.get(i))) { e = c.app; break; }
+                for (AppEntry a : apps) if (a.key().equals(pins.get(i))) { e = a; break; }
             }
             if (e != null) slots.get(i).showApp(e, 24); else slots.get(i).showEmpty(24);
         }

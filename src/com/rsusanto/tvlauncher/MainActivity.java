@@ -250,6 +250,13 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         return super.onKeyDown(keyCode, event);
     }
 
+    /** Home is out of sight (an app is open): the drawer's grid is the biggest thing to let go of. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN && !drawer.isOpen()) drawer.release();
+    }
+
     @Override
     protected void onDestroy() {
         destroyed = true;
