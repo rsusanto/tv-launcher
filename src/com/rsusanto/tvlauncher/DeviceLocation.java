@@ -23,8 +23,8 @@ import java.util.concurrent.ExecutorService;
 
 /**
  * Where the TV is, from Android's own location service: TVs have no GPS, but the network provider
- * (Google's Wi-Fi positioning) is usually good to tens of metres. A TV doesn't move, so one fix a day
- * is plenty; the last one is kept in prefs with its place name (e.g. "Amsterdam").
+ * (Google's Wi-Fi positioning) gives a town-level fix with coarse location, all weather needs. A TV doesn't
+ * move, so one fix a day is plenty; the last one is kept in prefs with its place name (e.g. "Amsterdam").
  */
 final class DeviceLocation {
     interface Listener {

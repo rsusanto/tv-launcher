@@ -31,7 +31,8 @@ import java.util.concurrent.Executors;
  * Action (tools/ambient/). The day's slides are picked from the pool by this TV's own date, so they
  * change at local midnight even while offline. The last pool is kept in prefs so slides show straight
  * away after a reboot, and images go into a small disk cache sized for this screen. It has its own
- * worker thread, so a slow image download doesn't hold up the weather or the app list.
+ * worker thread, so a slow image download doesn't hold up the weather or the app list. The pool is fetched with
+ * its last ETag, so on a day the data hasn't changed GitHub answers 304 and nothing is downloaded.
  */
 final class Ambient {
     interface Listener {

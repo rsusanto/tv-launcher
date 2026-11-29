@@ -7,7 +7,10 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** Plain HTTP GETs for Open-Meteo, the wallpaper data and the slide images. Call off the UI thread. */
+/**
+ * Plain HTTP GETs for Open-Meteo, the wallpaper data and the slide images, plus a conditional GET (If-None-Match)
+ * so unchanged wallpaper data comes back as a 304. Call off the UI thread.
+ */
 final class Net {
     private static final int TIMEOUT_MS = 15000;
 

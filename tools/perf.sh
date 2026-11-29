@@ -5,8 +5,8 @@
 # costs CPU, memory or frame time shows up as a delta.
 #
 #   tools/perf.sh                     # the only connected TV (or $ANDROID_SERIAL)
-#   tools/perf.sh 192.168.10.145      # a TV by IP (adb connect is done for you) or by adb serial
-#   tools/perf.sh -n 192.168.10.145   # don't save this run (a quick look)
+#   tools/perf.sh 192.168.1.50        # a TV by IP (adb connect is done for you) or by adb serial
+#   tools/perf.sh -n 192.168.1.50     # don't save this run (a quick look)
 #
 # Install the build to test first (adb install -r TvLauncher.apk). Run it with nobody using the TV: it
 # restarts the launcher, moves focus, opens the drawer and the settings menu, and leaves home on screen.
@@ -16,7 +16,8 @@ set -eu  # no pipefail: grep -q and awk exit stop reading early on purpose
 cd "$(dirname "$0")/.."
 
 PKG=com.rsusanto.tvlauncher
-# Targets (CLAUDE.md): idle CPU about 0%, TOTAL PSS 35-60 MB, frames about 13 ms with jank under 1%.
+# Targets (CLAUDE.md): idle CPU about 0%, TOTAL PSS 35-60 MB, frames p90 about 13 ms. Fails over one 60 Hz frame
+# (16.7 ms) at p90, or when more than 1% of frames are slower than that.
 MAX_CPU=1.0 MAX_PSS_MB=60 MAX_P90_MS=16.7 MAX_SLOW_PCT=1
 # A change worse than the last run by more than this is flagged.
 WORSE_PSS_MB=3 WORSE_MS=2 WORSE_SLOW_PCT=10

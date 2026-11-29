@@ -31,7 +31,7 @@ by itself. Everything works with the remote's D-pad, and it runs smoothly on che
   asks you to confirm, and the first time to allow TV Launcher to install apps).
 - Small: about 240 KB, no Google Play services and no tracking.
 
-Needs Android 5.0 or newer. Tested on Android 11 TVs (AQUA and SHARP AQUOS).
+Needs Android 5.0 or newer. Tested on Android 11 TVs.
 
 ## Install
 
@@ -84,7 +84,8 @@ adb install -r TvLauncher.apk
   and Android only installs an update over a build signed with the same key.
 - **Versions:** they come from git. versionCode is the manifest's versionCode (200) + the commit count, and versionName is `<base>.<commit count - 1>` (the first commit is 1.1.0), with `-dev`
   added when there are uncommitted changes. Commits that only touch `data/` don't count.
-- **Tests:** `tests/` holds plain-Java tests of the app's logic (version compare, the daily slide pick, weather codes).
+- **Tests:** `tests/` holds plain-Java tests of the app's logic (version compare, the daily slide pick, weather codes,
+  the two letters on an icon-less tile).
   `build.sh` runs them on every build, locally and in CI; a failure stops the build.
 - **Releases:** CI (`.github/workflows/build.yml`) builds every push to `main` (except data-only ones) and
   publishes a Release. It needs the `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` secrets.
@@ -94,7 +95,9 @@ adb install -r TvLauncher.apk
 - **Sizes:** the layout is designed on a 1920 × 1080 grid. Always size things with `Ui.px()` / `Ui.fpx()`, never dp.
 - **D-pad only:** every control must be a real focusable view, and its focused look is its "selected" state.
 - **Keep it light:** no continuous animation on the home screen. A slow wallpaper drift once kept a whole CPU
-  core busy. Slides are still images with a one-second cross-fade. After UI changes, check with `adb shell top`.
+  core busy. Slides are still images with a one-second cross-fade. After a change, install it on a TV and run
+  `tools/perf.sh <tv ip>`: it measures idle CPU, memory and frame times and compares them with that TV's last run.
+- **Text:** every piece of UI text is a string in `res/values/strings.xml`, never a literal in Java.
 - **Kid-safe content:** the films set must stay safe for young children. Battles and monsters are fine;
   revealing or suggestive content is not. Don't widen the film filters by rating alone. See
   `tools/ambient/build.mjs`. The solar-system list is checked picture by picture.
@@ -107,7 +110,8 @@ adb install -r TvLauncher.apk
 AndroidManifest.xml          package com.rsusanto.tvlauncher, HOME + LEANBACK_LAUNCHER
 build.sh                     the whole build
 src/com/rsusanto/tvlauncher/
-  MainActivity   apps, pins, the home row
+  MainActivity   wires home together: the app list, pins, network, Back
+  HomeRow        the five pinned tiles, the focused app's name, the hold-OK menu
   Header         weather, clock, network, settings menu
   Updater        Check for updates: the latest GitHub release, installed through Android's package installer
   AppDrawer      All apps screen and pinning
@@ -118,12 +122,15 @@ src/com/rsusanto/tvlauncher/
   Wallpaper      the drawn dusk lake; Fades: top and bottom shading
   Weather        today's forecast from Open-Meteo; city lookup
   DeviceLocation the TV's location and its place name
-  Net            plain HTTP GETs
+  Net            plain HTTP GETs, and conditional ones (ETag)
   Ui             design scale, colours, fonts, shapes
+tests/                       LogicTest: plain-Java checks of the app's logic, run by build.sh
+res/values/strings.xml       all UI text
 res/drawable/                line and weather icons (VectorDrawables), launcher icon, TV banner
 assets/fonts/                Manrope (SIL OFL, see LICENSE-manrope.txt)
 data/                        the wallpaper sets' data (space, places, films .json), refreshed daily
 tools/ambient/               build.mjs, which makes data/; space.json, the hand-picked NASA photos
+tools/perf.sh                performance check on a TV (CPU, memory, frame times); runs are kept in .perf/
 ```
 
 ### Wallpaper data
@@ -171,7 +178,7 @@ adb shell am start -n com.rsusanto.tvlauncher/.MainActivity --ei slide_seconds 5
 adb shell am start -n com.rsusanto.tvlauncher/.MainActivity --ei slide_seconds 0   # back to 60 s
 ```
 
-Take a screenshot (on some TVs `exec-out screencap` mixes log lines into the PNG, so go through a file):
+Take a screenshot:
 
 ```bash
 adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png && adb shell rm /sdcard/shot.png
