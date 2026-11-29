@@ -9,7 +9,7 @@
 #   tools/perf.sh -n 192.168.10.145   # don't save this run (a quick look)
 #
 # Install the build to test first (adb install -r TvLauncher.apk). Run it with nobody using the TV: it
-# presses Home, moves focus, opens the drawer and the settings menu, and leaves home as it found it.
+# restarts the launcher, moves focus, opens the drawer and the settings menu, and leaves home on screen.
 # Frame times: total = from the frame's vsync to the GPU being done with it (what gfxinfo's percentiles
 # use); a frame is "slow" over 16.7 ms (60 Hz). Input latency from adb itself is not counted.
 set -eu  # no pipefail: grep -q and awk exit stop reading early on purpose
@@ -46,20 +46,27 @@ VERSION=$(on dumpsys package $PKG | awk -F= '/versionName=/ {print $2; exit}')
 on dumpsys power | grep -q 'mWakefulness=Awake' || { echo "error: the TV is asleep; wake it first" >&2; exit 1; }
 echo "TV Launcher $VERSION on $MODEL (Android $ANDROID, $SIZE), $DEV"
 
-on input keyevent 3 >/dev/null # Home: closes the drawer or a menu, brings the launcher up
-sleep 3
+# A fresh launcher process, so memory doesn't depend on what was opened before (the drawer, other slides).
+on am force-stop $PKG
+on input keyevent 3 >/dev/null # Home: starts the launcher again
+sleep 5
 on dumpsys activity activities | grep -q "mResumedActivity.*$PKG" \
   || { echo "error: the launcher isn't in front after pressing Home (is it the default home app?)" >&2; exit 1; }
 
 # The focused view's class on home, from the view dump: AppTile = the app row, anything else = the header.
-focused() { on dumpsys activity top | awk '/ \.F/ && /\{/ {sub(/^ +/, ""); sub(/\{.*/, ""); print; exit}'; }
+# Only the launcher's own section: the dump also lists other apps' activities (e.g. YouTube in the background).
+focused() {
+  on dumpsys activity top | awk -v pkg="$PKG" '
+    /^ *ACTIVITY / {mine = index($0, pkg "/") > 0}
+    mine && / \.F/ && /\{/ {sub(/^ +/, ""); sub(/\{.*/, ""); print; exit}'
+}
 to_row() { # $1: app | header. Up / down always switch rows on home.
   local f; f=$(focused)
   if [ "$1" = app ]; then [[ "$f" == *AppTile* ]] || key 20; else [[ "$f" != *AppTile* ]] || key 19; fi
 }
 
 # ---------------------------------------------------------------- idle CPU and memory
-sleep 5 # let anything the Home press started settle
+sleep 15 # let start-up settle: app list, weather, the first slide
 PID=$(on pidof $PKG)
 # top's %CPU column (9th) for the launcher, averaged over 3 samples 3 s apart
 CPU=$(on top -b -n 3 -d 3 -p "$PID" | awk -v p="$PID" '$1==p {s+=$9; n++} END {printf "%.1f", n ? s/n : -1}')
