@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -47,6 +48,8 @@ final class Ambient {
     static final String SPACE = "space", PLACES = "places", FILMS = "films";
     private static final int PER_DAY = 6;
     private static final String K_JSON = "ambient_json", K_AT = "ambient_at";
+    private static final String K_ETAG = "ambient_etag"; // of the saved pool's file, for a conditional fetch
+    private static final String TAG = "TvLauncher";
     private static final String K_SET = "ambient_set", K_JSON_SET = "ambient_json_set"; // chosen / saved pool's set
     private static final int MAX_CACHED_IMAGES = 12;
 
@@ -119,7 +122,12 @@ final class Ambient {
             @Override public void run() {
                 List<Slide> pool = null;
                 try {
-                    String json = Net.get(dataBase + "/" + set + ".json");
+                    // Send the saved pool's ETag (only if it's this set's): an unchanged file is a 304, no body.
+                    String savedEtag = set.equals(prefs.getString(K_JSON_SET, null)) ? prefs.getString(K_ETAG, "") : "";
+                    Net.Page page = Net.getIfChanged(dataBase + "/" + set + ".json", savedEtag);
+                    boolean unchanged = page.body == null;
+                    Log.i(TAG, "wallpaper data " + set + ": " + (unchanged ? "not modified (304)" : "downloaded"));
+                    String json = unchanged ? prefs.getString(K_JSON, "{}") : page.body;
                     pool = parse(new JSONObject(json));
                     // Only the chosen set is saved: a switch (onFail set) makes it the chosen one, and a
                     // refresh of a set that was switched away from meanwhile is dropped.
@@ -128,6 +136,7 @@ final class Ambient {
                         SharedPreferences.Editor e = prefs.edit();
                         if (onFail != null) e.putString(K_SET, set);
                         e.putString(K_JSON_SET, set).putString(K_JSON, json)
+                                .putString(K_ETAG, page.etag != null ? page.etag : "")
                                 .putLong(K_AT, System.currentTimeMillis()).apply();
                     }
                 } catch (Exception ignored) {
