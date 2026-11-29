@@ -51,8 +51,9 @@ echo "Wallpaper data: $DATA_BASE; updates from github.com/$REPO"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$SDK_JAR" --manifest AndroidManifest.xml -A assets \
   --java "$OUT/gen" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --replace-version \
   "$OUT/res.zip" "$OUT/res-gen.zip"
+# core-lambda-stubs.jar (build-tools): android.jar lacks what javac needs to compile lambdas; d8 desugars them.
 javac -Xlint:deprecation -Xlint:-options -source 8 -target 8 -encoding UTF-8 \
-  -bootclasspath "$SDK_JAR" -d "$OUT/classes" \
+  -bootclasspath "$SDK_JAR:$BT/core-lambda-stubs.jar" -d "$OUT/classes" \
   $(find src "$OUT/gen" -name '*.java')
 # Unit tests (tests/): the plain logic, run on this machine's JVM against android.jar's stubs. A failure stops the build.
 mkdir -p "$OUT/test-classes"
