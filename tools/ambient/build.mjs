@@ -1,6 +1,6 @@
 // Builds the live wallpaper's data: data/space.json, data/places.json and data/films.json.
 // Run daily by .github/workflows/ambient.yml; locally: node tools/ambient/build.mjs [out-dir]
-// Node 20+, no dependencies. TMDB_API_KEY in the environment for films (skipped without it).
+// Node 24+, no dependencies. TMDB_API_KEY in the environment for films (skipped without it).
 //
 // Each file is a pool, {updated, slides: [{kind, label, title, text, meta, image}]}, and the TV picks
 // the day's slides from it by its own date (Ambient.java). Images stay where they are published

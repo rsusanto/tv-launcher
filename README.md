@@ -150,7 +150,7 @@ A GitHub Action (`.github/workflows/ambient.yml`) runs `tools/ambient/build.mjs`
 set, add a TMDB key (free at themoviedb.org) as a secret: `gh secret set TMDB_API_KEY`. Without one, films are
 skipped and the other sets still work. To add solar-system photos, add NASA image ids to
 `tools/ambient/space.json` (set `"whole": true` for a planet or moon on black that shouldn't be cropped), then
-run `node tools/ambient/build.mjs` (Node 20+, no dependencies).
+run `node tools/ambient/build.mjs` (Node 24+, no dependencies).
 
 ### Credits
 
