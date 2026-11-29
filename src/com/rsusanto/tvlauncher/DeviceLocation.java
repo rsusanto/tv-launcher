@@ -56,17 +56,16 @@ final class DeviceLocation {
     String place() { return prefs.getString(K_PLACE, ""); }
     boolean isStale() { return System.currentTimeMillis() - prefs.getLong(K_AT, 0) > MAX_AGE_MS; }
 
+    /** Coarse is all it needs: only the network provider is used (a town-level fix is plenty for weather). */
     boolean hasPermission() {
         return Build.VERSION.SDK_INT < 23
-                || c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Asks once; the answer comes back through the activity's onRequestPermissionsResult. */
     void requestPermission(Activity a) {
         if (Build.VERSION.SDK_INT >= 23 && !hasPermission()) {
-            a.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_CODE);
+            a.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_CODE);
         }
     }
 
@@ -78,7 +77,12 @@ final class DeviceLocation {
         try {
             Location best = null;
             for (String p : lm.getProviders(true)) {
-                Location l = lm.getLastKnownLocation(p);
+                Location l;
+                try {
+                    l = lm.getLastKnownLocation(p);
+                } catch (SecurityException ex) {
+                    continue; // a provider that needs fine location (GPS): the others still count
+                }
                 if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
             }
             if (best != null && System.currentTimeMillis() - best.getTime() < 15 * 60 * 1000L) {
