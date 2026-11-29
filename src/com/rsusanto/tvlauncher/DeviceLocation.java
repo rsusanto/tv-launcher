@@ -1,6 +1,7 @@
 package com.rsusanto.tvlauncher;
 
 import android.Manifest;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -12,6 +13,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -41,8 +43,9 @@ final class DeviceLocation {
     private final ExecutorService bg;
     private final Handler ui;
     private final Listener listener;
-    private LocationListener pending;
-    private Runnable timeout; // gives up on a fix that doesn't come
+    private Runnable cancelFix; // set while a fix is being asked for; running it cancels the request
+    private Location fallback;  // an older fix to use if no new one comes
+    private Runnable timeout;   // gives up on a fix that doesn't come
 
     DeviceLocation(Context c, SharedPreferences prefs, ExecutorService bg, Handler ui, Listener listener) {
         this.c = c;
@@ -73,7 +76,7 @@ final class DeviceLocation {
 
     /** Takes a recent fix the system already has, else asks the network provider for a new one. */
     void refresh() {
-        if (!hasPermission() || pending != null) return;
+        if (!hasPermission() || cancelFix != null) return;
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) return;
         try {
@@ -95,41 +98,62 @@ final class DeviceLocation {
                 if (best != null) save(best); // an older fix still beats none
                 return;
             }
-            final Location fallback = best;
-            pending = new LocationListener() {
-                @Override public void onLocationChanged(Location l) { done(); save(l); }
-                @Override public void onStatusChanged(String p, int s, Bundle b) {}
-                @Override public void onProviderEnabled(String p) {}
-                @Override public void onProviderDisabled(String p) {}
-            };
-            lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, pending, Looper.getMainLooper());
-            timeout = new Runnable() {
-                @Override public void run() {
-                    if (pending == null) return; // already answered
-                    done();
-                    if (fallback != null) save(fallback);
-                }
+            fallback = best;
+            if (Build.VERSION.SDK_INT >= 30) requestFix(lm); else requestFixBefore30(lm);
+            timeout = () -> {
+                if (cancelFix == null) return; // already answered
+                cancelPending();
+                if (fallback != null) save(fallback);
             };
             ui.postDelayed(timeout, FIX_TIMEOUT_MS);
         } catch (SecurityException | IllegalArgumentException ex) {
-            pending = null; // permission withdrawn, or no network provider on this TV
+            cancelFix = null; // permission withdrawn, or no network provider on this TV
         }
     }
 
-    private void done() {
-        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        if (lm != null && pending != null) {
-            try { lm.removeUpdates(pending); } catch (SecurityException ignored) {}
-        }
-        pending = null;
+    @TargetApi(30)
+    private void requestFix(LocationManager lm) {
+        CancellationSignal signal = new CancellationSignal();
+        cancelFix = signal::cancel;
+        lm.getCurrentLocation(LocationManager.NETWORK_PROVIDER, signal, c.getMainExecutor(), this::onFix);
+    }
+
+    /** Android 5 to 10: a one-off listener (the API the newer call replaces). */
+    @SuppressWarnings("deprecation")
+    private void requestFixBefore30(final LocationManager lm) {
+        final LocationListener once = new LocationListener() {
+            @Override public void onLocationChanged(Location l) { onFix(l); }
+            @Override public void onStatusChanged(String p, int s, Bundle b) {}
+            @Override public void onProviderEnabled(String p) {}
+            @Override public void onProviderDisabled(String p) {}
+        };
+        cancelFix = () -> {
+            try { lm.removeUpdates(once); } catch (SecurityException ignored) {}
+        };
+        lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, once, Looper.getMainLooper());
+    }
+
+    /** The answer to a request, on the UI thread; null if no fix came. */
+    private void onFix(Location l) {
+        if (cancelFix == null) return; // timed out or stopped meanwhile
+        cancelFix = null;
+        ui.removeCallbacks(timeout);
+        if (l != null) save(l);
+        else if (fallback != null) save(fallback);
+    }
+
+    private void cancelPending() {
+        Runnable cancel = cancelFix;
+        cancelFix = null;
+        if (cancel != null) cancel.run();
     }
 
     void stop() {
         if (timeout != null) ui.removeCallbacks(timeout);
-        done();
+        cancelPending();
     }
 
-    /** Keeps the fix and looks up its place name off the UI thread, then tells the listener. */
+    /** Keeps the fix, then looks up its place name and tells the listener again. */
     private void save(final Location l) {
         prefs.edit()
                 .putString(K_LAT, Double.toString(l.getLatitude()))
@@ -138,36 +162,57 @@ final class DeviceLocation {
                 .apply();
         listener.onLocationChanged();
         if (!Geocoder.isPresent()) return;
-        bg.execute(new Runnable() {
-            @Override public void run() {
-                final String name = placeName(l);
-                if (name.isEmpty()) return;
-                ui.post(new Runnable() {
-                    @Override public void run() {
-                        prefs.edit().putString(K_PLACE, name).apply();
-                        listener.onPlaceChanged();
-                    }
-                });
-            }
-        });
+        if (Build.VERSION.SDK_INT >= 33) {
+            lookUpPlace(l);
+        } else {
+            bg.execute(() -> {
+                String name = placeName(addressesBefore33(l));
+                ui.post(() -> savePlace(name));
+            });
+        }
     }
 
-    /** The district (kecamatan) or town, without its "Kecamatan" / "Kabupaten" prefix. */
-    private String placeName(Location l) {
+    @TargetApi(33)
+    private void lookUpPlace(Location l) {
         try {
-            List<Address> list = new Geocoder(c, Locale.getDefault())
-                    .getFromLocation(l.getLatitude(), l.getLongitude(), 1);
-            if (list == null || list.isEmpty()) return "";
-            Address a = list.get(0);
-            String[] candidates = {a.getLocality(), a.getSubAdminArea(), a.getSubLocality(), a.getAdminArea()};
-            for (String s : candidates) {
-                if (s == null || s.trim().isEmpty()) continue;
-                s = s.trim();
-                for (String p : PLACE_PREFIXES) if (s.startsWith(p)) s = s.substring(p.length());
-                return s;
-            }
-        } catch (Exception ignored) {
-            // no network, or the geocoder service isn't installed
+            new Geocoder(c, Locale.getDefault()).getFromLocation(l.getLatitude(), l.getLongitude(), 1,
+                    new Geocoder.GeocodeListener() {
+                        @Override public void onGeocode(List<Address> list) {
+                            String name = placeName(list);
+                            ui.post(() -> savePlace(name));
+                        }
+
+                        @Override public void onError(String message) {} // no network, or no geocoder service
+                    });
+        } catch (IllegalArgumentException ignored) {}
+    }
+
+    /** Android 5 to 12: the blocking lookup, run on the worker thread. */
+    @SuppressWarnings("deprecation")
+    private List<Address> addressesBefore33(Location l) {
+        try {
+            return new Geocoder(c, Locale.getDefault()).getFromLocation(l.getLatitude(), l.getLongitude(), 1);
+        } catch (Exception ex) {
+            return null; // no network, or the geocoder service isn't installed
+        }
+    }
+
+    private void savePlace(String name) {
+        if (name.isEmpty()) return;
+        prefs.edit().putString(K_PLACE, name).apply();
+        listener.onPlaceChanged();
+    }
+
+    /** The district (kecamatan) or town, without its "Kecamatan" / "Kabupaten" prefix; "" if none. */
+    private static String placeName(List<Address> list) {
+        if (list == null || list.isEmpty()) return "";
+        Address a = list.get(0);
+        String[] candidates = {a.getLocality(), a.getSubAdminArea(), a.getSubLocality(), a.getAdminArea()};
+        for (String s : candidates) {
+            if (s == null || s.trim().isEmpty()) continue;
+            s = s.trim();
+            for (String p : PLACE_PREFIXES) if (s.startsWith(p)) s = s.substring(p.length());
+            return s;
         }
         return "";
     }

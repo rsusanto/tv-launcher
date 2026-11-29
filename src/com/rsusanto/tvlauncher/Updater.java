@@ -206,11 +206,17 @@ final class Updater {
     private void status(Intent i) {
         int code = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            Intent confirm = confirmIntent(i);
             if (confirm != null) Ui.tryStart(a, confirm);
         } else if (code != PackageInstaller.STATUS_SUCCESS && code != PackageInstaller.STATUS_FAILURE_ABORTED) {
             Ui.toast(a, a.getString(R.string.update_failed, i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
         }
+    }
+
+    @SuppressWarnings("deprecation") // the typed getParcelableExtra is Android 13+
+    private static Intent confirmIntent(Intent i) {
+        if (Build.VERSION.SDK_INT >= 33) return i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        return i.getParcelableExtra(Intent.EXTRA_INTENT);
     }
 
     void release() {

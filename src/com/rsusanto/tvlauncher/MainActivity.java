@@ -13,7 +13,9 @@ import android.content.res.Configuration;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +29,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -155,7 +158,11 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         f.addAction(Intent.ACTION_PACKAGE_REPLACED);
         f.addDataScheme("package");
         Ui.registerPrivate(this, packageReceiver, f);
-        Ui.registerPrivate(this, networkReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        watchNetwork();
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    this::back);
+        }
 
         loadApps();
         if (!location.hasPermission()) location.requestPermission(this);
@@ -217,7 +224,12 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
     }
 
     @Override
+    @SuppressWarnings("deprecation") // Android 5 to 12; 13+ calls back() through the callback set in onCreate
     public void onBackPressed() {
+        back();
+    }
+
+    private void back() {
         if (header.isMenuOpen()) header.dismissMenu();
         else if (drawer.isOpen()) close();
         // otherwise: a launcher has nowhere to go back to
@@ -249,7 +261,7 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
     protected void onDestroy() {
         destroyed = true;
         try { unregisterReceiver(packageReceiver); } catch (Exception ignored) {}
-        try { unregisterReceiver(networkReceiver); } catch (Exception ignored) {}
+        unwatchNetwork();
         ui.removeCallbacksAndMessages(null);
         location.stop();
         updater.release();
@@ -298,19 +310,86 @@ public class MainActivity extends Activity implements Header.Actions, AppDrawer.
         @Override public void run() { loadApps(); }
     };
 
-    private final BroadcastReceiver networkReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            int type = networkType();
-            header.showNetwork(type);
-            if (type != Header.NET_NONE && !weather.hasReading()) weather.refresh();
+    // ---------------------------------------------------------------- network
+
+    private int netType = Header.NET_NONE; // Android 7+: kept up to date by networkCallback
+    private Network defaultNetwork;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private BroadcastReceiver networkReceiver; // Android 5 and 6
+
+    /**
+     * Follows the default network. Android 7+ tells a callback (which, unlike asking for the active network,
+     * keeps reporting it while this app is briefly blocked as the TV wakes); before that, a broadcast.
+     */
+    private void watchNetwork() {
+        final ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        if (Build.VERSION.SDK_INT >= 24) {
+            Network now = cm.getActiveNetwork(); // the starting state; the callback keeps it up to date
+            if (now != null) {
+                defaultNetwork = now;
+                netType = typeOf(cm.getNetworkCapabilities(now));
+            }
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    int type = typeOf(cm.getNetworkCapabilities(n));
+                    ui.post(() -> {
+                        defaultNetwork = n;
+                        onNetwork(type);
+                    });
+                }
+
+                @Override public void onLost(Network n) {
+                    ui.post(() -> {
+                        if (!n.equals(defaultNetwork)) return; // an old one, already replaced
+                        defaultNetwork = null;
+                        onNetwork(Header.NET_NONE);
+                    });
+                }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } else {
+            networkReceiver = new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) { onNetwork(networkType()); }
+            };
+            registerConnectivityBefore24(networkReceiver);
         }
-    };
+    }
+
+    @SuppressWarnings("deprecation")
+    private void registerConnectivityBefore24(BroadcastReceiver r) {
+        Ui.registerPrivate(this, r, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+    }
+
+    private void unwatchNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        try {
+            if (networkCallback != null && cm != null) cm.unregisterNetworkCallback(networkCallback);
+            if (networkReceiver != null) unregisterReceiver(networkReceiver);
+        } catch (Exception ignored) {}
+    }
+
+    private void onNetwork(int type) {
+        netType = type;
+        header.showNetwork(type);
+        if (type != Header.NET_NONE && !weather.hasReading()) weather.refresh();
+    }
+
+    private static int typeOf(NetworkCapabilities caps) {
+        if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return Header.NET_ETHERNET;
+        return Header.NET_WIFI; // connected (a TV has Wi-Fi or Ethernet)
+    }
 
     private int networkType() {
+        return Build.VERSION.SDK_INT >= 24 ? netType : networkTypeBefore24();
+    }
+
+    @SuppressWarnings("deprecation")
+    private int networkTypeBefore24() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        NetworkInfo n = cm == null ? null : cm.getActiveNetworkInfo();
+        android.net.NetworkInfo n = cm == null ? null : cm.getActiveNetworkInfo();
         // BLOCKED: connected, but this app was briefly cut off (e.g. while the TV wakes from sleep)
-        if (n == null || !(n.isConnected() || n.getDetailedState() == NetworkInfo.DetailedState.BLOCKED)) {
+        if (n == null || !(n.isConnected() || n.getDetailedState() == android.net.NetworkInfo.DetailedState.BLOCKED)) {
             return Header.NET_NONE;
         }
         return n.getType() == ConnectivityManager.TYPE_ETHERNET ? Header.NET_ETHERNET : Header.NET_WIFI;

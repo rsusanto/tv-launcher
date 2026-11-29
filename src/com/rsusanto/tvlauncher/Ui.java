@@ -78,10 +78,25 @@ final class Ui {
     }
 
     private static float measure(Activity a) {
+        int sw, sh;
+        if (Build.VERSION.SDK_INT >= 30) {
+            Rect b = a.getWindowManager().getMaximumWindowMetrics().getBounds(); // the whole screen
+            sw = b.width();
+            sh = b.height();
+        } else {
+            DisplayMetrics dm = realMetricsBefore30(a);
+            sw = dm.widthPixels;
+            sh = dm.heightPixels;
+        }
+        int w = Math.max(sw, sh), h = Math.min(sw, sh);
+        return Math.min(w / 1920f, h / 1080f);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static DisplayMetrics realMetricsBefore30(Activity a) {
         DisplayMetrics dm = new DisplayMetrics();
         a.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-        int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
-        return Math.min(w / 1920f, h / 1080f);
+        return dm;
     }
 
     static int px(float design) {
