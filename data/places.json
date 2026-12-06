@@ -1,6 +1,16 @@
 {
- "updated": "2026-12-05T18:18:17.360Z",
+ "updated": "2026-12-06T18:04:22.646Z",
  "slides": [
+  {
+   "kind": "place",
+   "label": "AROUND THE WORLD",
+   "title": "Storybook panorama",
+   "text": "Fisherman's Bastion overlooking the Danube, Budapest, Hungary",
+   "meta": [
+    "© ZoltanGabor/Getty Images"
+   ],
+   "image": "https://www.bing.com/th?id=OHR.BlueDanube_EN-US7561156212_1920x1080.jpg"
+  },
   {
    "kind": "place",
    "label": "AROUND THE WORLD",
